@@ -1,22 +1,47 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Phone, ShieldCheck } from 'lucide-react'
-import { MAX_ACCOUNTS, useChatStore } from '../store'
+import { Lock, Mail, ShieldCheck } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+
+type Mode = 'signin' | 'signup'
 
 export default function Login() {
-  const [phone, setPhone] = useState('')
+  const [mode, setMode] = useState<Mode>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const navigate = useNavigate()
-  const register = useChatStore((state) => state.register)
+  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const isSignup = mode === 'signup'
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const result = register(phone)
-    if (!result.ok) {
-      setError(result.error)
-      return
+    setError('')
+    setNotice('')
+    setLoading(true)
+    try {
+      if (isSignup) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+        if (!data.session) {
+          setNotice('Account created. Check your email to confirm it, then sign in.')
+          setMode('signin')
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setLoading(false)
     }
-    navigate('/chat')
   }
 
   return (
@@ -28,20 +53,40 @@ export default function Login() {
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Private Chat</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Sign in with your phone number. Only {MAX_ACCOUNTS} accounts are allowed.
+            {isSignup
+              ? 'Create an account to start chatting.'
+              : 'Sign in to continue.'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
-            <Phone className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Mail className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
             <input
-              type="tel"
-              inputMode="tel"
-              placeholder="+234 800 000 0000"
-              value={phone}
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              required
               onChange={(event) => {
-                setPhone(event.target.value)
+                setEmail(event.target.value)
+                setError('')
+              }}
+              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-gray-900 outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <input
+              type="password"
+              autoComplete={isSignup ? 'new-password' : 'current-password'}
+              placeholder="Password (min. 6 characters)"
+              value={password}
+              required
+              minLength={6}
+              onChange={(event) => {
+                setPassword(event.target.value)
                 setError('')
               }}
               className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-gray-900 outline-none focus:border-blue-500"
@@ -49,14 +94,31 @@ export default function Login() {
           </div>
 
           {error && <p className="text-sm text-red-500">{error}</p>}
+          {notice && <p className="text-sm text-green-600">{notice}</p>}
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-blue-600 py-2.5 font-medium text-white hover:bg-blue-700"
+            disabled={loading}
+            className="w-full rounded-lg bg-blue-600 py-2.5 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Continue
+            {loading ? 'Please wait…' : isSignup ? 'Create account' : 'Sign in'}
           </button>
         </form>
+
+        <p className="mt-4 text-center text-sm text-gray-500">
+          {isSignup ? 'Already have an account?' : 'No account yet?'}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(isSignup ? 'signin' : 'signup')
+              setError('')
+              setNotice('')
+            }}
+            className="font-medium text-blue-600 hover:underline"
+          >
+            {isSignup ? 'Sign in' : 'Create one'}
+          </button>
+        </p>
       </div>
     </div>
   )
