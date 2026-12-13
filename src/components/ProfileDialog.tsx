@@ -21,16 +21,13 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const previewUrlRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null)
-      return
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
     }
-    const url = URL.createObjectURL(file)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
+  }, [])
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0] ?? null
@@ -43,6 +40,10 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
       setError('Please choose an image file')
       return
     }
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    const url = selected ? URL.createObjectURL(selected) : null
+    previewUrlRef.current = url
+    setPreviewUrl(url)
     setFile(selected)
   }
 
@@ -82,13 +83,13 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">Your profile</h2>
+          <h2 className="text-lg font-semibold text-ink">Your profile</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            className="rounded-lg p-1 text-muted hover:bg-line hover:text-ink"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -107,8 +108,8 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
               src={previewUrl ?? profile?.avatar_url}
               size="lg"
             />
-            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition group-hover:opacity-100">
-              <Camera className="h-6 w-6 text-white" />
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition group-hover:opacity-100">
+              <Camera className="h-6 w-6 text-ink" />
             </span>
           </button>
           <input
@@ -120,7 +121,7 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
           />
         </div>
 
-        <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="display-name">
+        <label className="mb-1 block text-sm font-medium text-muted" htmlFor="display-name">
           Display name
         </label>
         <input
@@ -129,22 +130,22 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
           maxLength={40}
-          className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500"
+          className="mb-4 w-full rounded-lg border border-line bg-app px-3 py-2 text-ink outline-none focus:border-rose"
         />
 
-        {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
+        {error && <p className="mb-3 text-sm text-rose">{error}</p>}
 
         <div className="flex gap-2">
           <button
             onClick={onClose}
-            className="flex-1 rounded-lg border border-gray-300 py-2 font-medium text-gray-700 hover:bg-gray-50"
+            className="flex-1 rounded-lg border border-line py-2 font-medium text-muted hover:bg-line"
           >
             Cancel
           </button>
           <button
             onClick={() => void handleSave()}
             disabled={saving}
-            className="flex-1 rounded-lg bg-blue-600 py-2 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex-1 rounded-lg bg-bubble py-2 font-medium text-ink hover:bg-rose disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? 'Saving…' : 'Save'}
           </button>

@@ -45,14 +45,14 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md">
+    <div className="flex min-h-screen items-center justify-center bg-app p-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 rounded-full bg-blue-100 p-3">
-            <ShieldCheck className="h-7 w-7 text-blue-600" />
+          <div className="mb-3 rounded-full bg-bubble/15 p-3">
+            <ShieldCheck className="h-7 w-7 text-rose" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Private Chat</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold text-ink">Private Chat</h1>
+          <p className="mt-1 text-sm text-muted">
             {isSignup
               ? 'Create an account to start chatting.'
               : 'Sign in to continue.'}
@@ -61,7 +61,7 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Mail className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
             <input
               type="email"
               autoComplete="email"
@@ -72,12 +72,12 @@ export default function Login() {
                 setEmail(event.target.value)
                 setError('')
               }}
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-gray-900 outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-line bg-app py-2.5 pl-10 pr-3 text-ink placeholder:text-muted outline-none focus:border-rose"
             />
           </div>
 
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
             <input
               type="password"
               autoComplete={isSignup ? 'new-password' : 'current-password'}
@@ -89,23 +89,23 @@ export default function Login() {
                 setPassword(event.target.value)
                 setError('')
               }}
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-gray-900 outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-line bg-app py-2.5 pl-10 pr-3 text-ink placeholder:text-muted outline-none focus:border-rose"
             />
           </div>
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          {notice && <p className="text-sm text-green-600">{notice}</p>}
+          {error && <p className="text-sm text-rose">{error}</p>}
+          {notice && <p className="text-sm text-gold">{notice}</p>}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 py-2.5 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-lg bg-bubble py-2.5 font-medium text-ink hover:bg-rose disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Please wait…' : isSignup ? 'Create account' : 'Sign in'}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-gray-500">
+        <p className="mt-4 text-center text-sm text-muted">
           {isSignup ? 'Already have an account?' : 'No account yet?'}{' '}
           <button
             type="button"
@@ -114,7 +114,7 @@ export default function Login() {
               setError('')
               setNotice('')
             }}
-            className="font-medium text-blue-600 hover:underline"
+            className="font-medium text-rose hover:underline"
           >
             {isSignup ? 'Sign in' : 'Create one'}
           </button>

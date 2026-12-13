@@ -37,7 +37,7 @@ export default function Avatar({
 }: AvatarProps) {
   return (
     <span
-      className={`relative flex shrink-0 items-center justify-center rounded-full bg-blue-600 font-semibold text-white ${sizeClasses[size]}`}
+      className={`relative flex shrink-0 items-center justify-center rounded-full bg-bubble font-semibold text-ink ${sizeClasses[size]}`}
     >
       {src ? (
         <img
@@ -50,9 +50,9 @@ export default function Avatar({
       )}
       {showStatus && (
         <span
-          className={`absolute bottom-0 right-0 rounded-full border-2 border-white ${
+          className={`absolute bottom-0 right-0 rounded-full border-2 border-surface ${
             dotSizeClasses[size]
-          } ${online ? 'bg-green-500' : 'bg-gray-300'}`}
+          } ${online ? 'bg-rose' : 'bg-muted'}`}
         />
       )}
     </span>

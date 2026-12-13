@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Chat from './pages/Chat'
 import Login from './pages/Login'
-import { supabase } from './lib/supabase'
+import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { useAuthStore } from './store'
 
 export default function App() {
@@ -12,6 +12,8 @@ export default function App() {
   const setReady = useAuthStore((state) => state.setReady)
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return
+
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null)
       setReady()
@@ -27,9 +29,24 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [setUser, setReady])
 
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-app p-6">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center">
+          <h1 className="text-lg font-semibold text-ink">Supabase isn't configured</h1>
+          <p className="mt-2 text-sm text-muted">
+            Set <code className="text-rose">VITE_SUPABASE_URL</code> and{' '}
+            <code className="text-rose">VITE_SUPABASE_ANON_KEY</code> in your environment
+            (Vercel project settings for the deployed app) and redeploy.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100 text-sm text-gray-500">
+      <div className="flex min-h-screen items-center justify-center bg-app text-sm text-muted">
         Loading…
       </div>
     )

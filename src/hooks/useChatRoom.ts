@@ -15,6 +15,19 @@ export type MessageRow = {
   sender_id: string
   content: string
   created_at: string
+  reply_to_id: string | null
+}
+
+export type ReactionRow = {
+  message_id: string
+  user_id: string
+  emoji: string
+}
+
+export type ReadRow = {
+  message_id: string
+  user_id: string
+  seen_at: string
 }
 
 type PresenceMeta = {
@@ -29,8 +42,13 @@ const TYPING_SAFETY_CLEAR_MS = 4000
 export function useChatRoom(user: User | null) {
   const [messages, setMessages] = useState<MessageRow[]>([])
   const [profiles, setProfiles] = useState<Record<string, Profile>>({})
+  const [reads, setReads] = useState<ReadRow[]>([])
+  const [reactions, setReactions] = useState<ReactionRow[]>([])
   const [onlineIds, setOnlineIds] = useState<string[]>([])
   const [typingIds, setTypingIds] = useState<string[]>([])
+  const [pageVisible, setPageVisible] = useState(
+    () => document.visibilityState === 'visible',
+  )
   const [loading, setLoading] = useState(true)
 
   const channelRef = useRef<RealtimeChannel | null>(null)
@@ -39,7 +57,7 @@ export function useChatRoom(user: User | null) {
   const lastTypingSentRef = useRef(0)
   const typingClearTimersRef = useRef<Record<string, number>>({})
 
-  // Load profiles and recent messages; make sure this user has a profile row.
+  // Load profiles, recent messages, receipts and reactions; ensure a profile row.
   useEffect(() => {
     if (!user) return
     let cancelled = false
@@ -53,13 +71,20 @@ export function useChatRoom(user: User | null) {
         )
       if (profileError) console.error('Could not create profile:', profileError)
 
-      const [{ data: profileRows }, { data: messageRows }] = await Promise.all([
+      const [
+        { data: profileRows },
+        { data: messageRows },
+        { data: readRows },
+        { data: reactionRows },
+      ] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase
           .from('messages')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(200),
+        supabase.from('message_reads').select('*'),
+        supabase.from('message_reactions').select('*'),
       ])
 
       if (cancelled) return
@@ -69,6 +94,8 @@ export function useChatRoom(user: User | null) {
         )
       }
       if (messageRows) setMessages(messageRows as MessageRow[])
+      if (readRows) setReads(readRows as ReadRow[])
+      if (reactionRows) setReactions(reactionRows as ReactionRow[])
       setLoading(false)
     }
 
@@ -77,6 +104,13 @@ export function useChatRoom(user: User | null) {
       cancelled = true
     }
   }, [user])
+
+  // Track tab visibility so receipts are only marked while the chat is visible.
+  useEffect(() => {
+    const onChange = () => setPageVisible(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [])
 
   // Heartbeat so "last seen" stays fresh while this user is online.
   useEffect(() => {
@@ -92,7 +126,36 @@ export function useChatRoom(user: User | null) {
     return () => window.clearInterval(interval)
   }, [user])
 
-  // Realtime channel: new messages, profile updates, presence, typing.
+  // Mark received messages as seen (read receipts).
+  useEffect(() => {
+    if (!user || !pageVisible) return
+    const unread = messages.filter(
+      (m) =>
+        m.sender_id !== user.id &&
+        !reads.some((r) => r.message_id === m.id && r.user_id === user.id),
+    )
+    if (unread.length === 0) return
+
+    const rows = unread.map((m) => ({ message_id: m.id, user_id: user.id }))
+    void supabase
+      .from('message_reads')
+      .upsert(rows, { onConflict: 'message_id,user_id', ignoreDuplicates: true })
+      .then(({ error }) => {
+        if (error) {
+          console.error('Could not mark messages as read:', error)
+          return
+        }
+        setReads((prev) => {
+          const existing = new Set(prev.map((r) => `${r.message_id}:${r.user_id}`))
+          const added = rows
+            .filter((r) => !existing.has(`${r.message_id}:${r.user_id}`))
+            .map((r) => ({ ...r, seen_at: new Date().toISOString() }))
+          return added.length > 0 ? [...prev, ...added] : prev
+        })
+      })
+  }, [messages, reads, user, pageVisible])
+
+  // Realtime channel: messages, receipts, reactions, profiles, presence, typing.
   useEffect(() => {
     if (!user) return
 
@@ -121,6 +184,59 @@ export function useChatRoom(user: User | null) {
         (payload) => {
           const row = payload.new as Profile
           setProfiles((prev) => ({ ...prev, [row.id]: row }))
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'message_reads' },
+        (payload) => {
+          const row = payload.new as ReadRow
+          setReads((prev) =>
+            prev.some(
+              (r) => r.message_id === row.message_id && r.user_id === row.user_id,
+            )
+              ? prev
+              : [...prev, row],
+          )
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'message_reactions' },
+        (payload) => {
+          const row = payload.new as ReactionRow
+          setReactions((prev) => [
+            ...prev.filter(
+              (r) => !(r.message_id === row.message_id && r.user_id === row.user_id),
+            ),
+            row,
+          ])
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'message_reactions' },
+        (payload) => {
+          const row = payload.new as ReactionRow
+          setReactions((prev) => [
+            ...prev.filter(
+              (r) => !(r.message_id === row.message_id && r.user_id === row.user_id),
+            ),
+            row,
+          ])
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'message_reactions' },
+        (payload) => {
+          const row = payload.old as ReactionRow
+          setReactions((prev) =>
+            prev.filter(
+              (r) =>
+                !(r.message_id === row.message_id && r.user_id === row.user_id),
+            ),
+          )
         },
       )
       .on('presence', { event: 'sync' }, () => {
@@ -201,7 +317,7 @@ export function useChatRoom(user: User | null) {
   }, [user])
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, replyToId?: string | null) => {
       if (!user) return
       const content = text.trim()
       if (!content) return
@@ -220,7 +336,11 @@ export function useChatRoom(user: User | null) {
 
       const { data, error } = await supabase
         .from('messages')
-        .insert({ sender_id: user.id, content })
+        .insert({
+          sender_id: user.id,
+          content,
+          reply_to_id: replyToId ?? null,
+        })
         .select()
         .single()
       if (error) throw error
@@ -230,6 +350,50 @@ export function useChatRoom(user: User | null) {
       )
     },
     [user],
+  )
+
+  const toggleReaction = useCallback(
+    async (messageId: string, emoji: string) => {
+      if (!user) return
+      const mine = reactions.find(
+        (r) => r.message_id === messageId && r.user_id === user.id,
+      )
+
+      if (mine?.emoji === emoji) {
+        const { error } = await supabase
+          .from('message_reactions')
+          .delete()
+          .eq('message_id', messageId)
+          .eq('user_id', user.id)
+        if (error) {
+          console.error('Could not remove reaction:', error)
+          return
+        }
+        setReactions((prev) =>
+          prev.filter(
+            (r) => !(r.message_id === messageId && r.user_id === user.id),
+          ),
+        )
+      } else {
+        const { error } = await supabase
+          .from('message_reactions')
+          .upsert(
+            { message_id: messageId, user_id: user.id, emoji },
+            { onConflict: 'message_id,user_id' },
+          )
+        if (error) {
+          console.error('Could not save reaction:', error)
+          return
+        }
+        setReactions((prev) => [
+          ...prev.filter(
+            (r) => !(r.message_id === messageId && r.user_id === user.id),
+          ),
+          { message_id: messageId, user_id: user.id, emoji },
+        ])
+      }
+    },
+    [user, reactions],
   )
 
   const sortedMessages = useMemo(
@@ -242,9 +406,12 @@ export function useChatRoom(user: User | null) {
     loading,
     messages: sortedMessages,
     profiles,
+    reads,
+    reactions,
     onlineIds,
     typingIds,
     sendMessage,
     sendTyping,
+    toggleReaction,
   }
 }

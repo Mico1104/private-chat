@@ -15,7 +15,13 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 - Realtime chat: messages appear instantly (Postgres Changes)
 - Live presence: online dots and "last seen" timestamps
 - Typing indicators (Realtime Broadcast)
+- Read receipts (single/double check), emoji reactions (double-tap or long-press), and swipe-to-reply with quoted replies
 - WhatsApp-style profiles: display name and profile picture (Supabase Storage)
+- Midnight Rose & Warm Velvet dark theme
+
+## Deploying to Vercel
+
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Project → Settings → Environment Variables, then redeploy. Without them the app shows a setup notice instead of rendering. `vercel.json` contains the SPA rewrite so deep links like `/chat` work.
 
 ## Development
 

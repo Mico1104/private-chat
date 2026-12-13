@@ -1,5 +1,17 @@
 @import 'tailwindcss';
 
+@theme {
+  /* Midnight Rose & Warm Velvet */
+  --color-app: #0f0a0e; /* main app background */
+  --color-surface: #1c131a; /* header, cards, drawers, input bar */
+  --color-line: #2d1f2b; /* subtle borders, partner bubbles */
+  --color-bubble: #e11d48; /* my message bubble */
+  --color-ink: #fff1f2; /* primary text */
+  --color-muted: #a78b9b; /* timestamps, muted subtext */
+  --color-rose: #fb7185; /* romantic accents, hearts, active icons */
+  --color-gold: #fbbf24; /* special highlights, nudges, streaks */
+}
+
 html,
 body,
 #root {
@@ -8,7 +20,14 @@ body,
 
 body {
   margin: 0;
+  background-color: var(--color-app);
+  color: var(--color-ink);
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-bubble);
+  color: var(--color-ink);
 }
