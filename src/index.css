@@ -1,15 +1,79 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Midnight Rose & Warm Velvet */
-  --color-app: #0f0a0e; /* main app background */
-  --color-surface: #1c131a; /* header, cards, drawers, input bar */
-  --color-line: #2d1f2b; /* subtle borders, partner bubbles */
-  --color-bubble: #e11d48; /* my message bubble */
-  --color-ink: #fff1f2; /* primary text */
-  --color-muted: #a78b9b; /* timestamps, muted subtext */
-  --color-rose: #fb7185; /* romantic accents, hearts, active icons */
-  --color-gold: #fbbf24; /* special highlights, nudges, streaks */
+  /* Love & Blush brand palette -------------------------------------------- */
+
+  /* Primary – deep romantic reds & soft roses */
+  --color-love-50: #fdf2f4;
+  --color-love-100: #fce7eb;
+  --color-love-200: #f9d0d9;
+  --color-love-300: #f4a8b8;
+  --color-love-400: #ec6b88;
+  --color-love-500: #e03e63;
+  --color-love-600: #c92a52;
+  --color-love-700: #a81f44;
+  --color-love-800: #8c1c3c;
+  --color-love-900: #781b37;
+  --color-love-950: #420a1b;
+
+  /* Secondary – warm soft pinks & blush */
+  --color-blush-50: #fef7f7;
+  --color-blush-100: #fdecec;
+  --color-blush-200: #fad9d9;
+  --color-blush-300: #f5b8b8;
+  --color-blush-400: #ed8a8a;
+  --color-blush-500: #e05c5c;
+  --color-blush-600: #c93d3d;
+  --color-blush-700: #a82f2f;
+  --color-blush-800: #8c2929;
+  --color-blush-900: #752727;
+
+  /* Accent – muted mauve / dusty rose for softer moments */
+  --color-mauve-50: #f9f5f7;
+  --color-mauve-100: #f3eaef;
+  --color-mauve-200: #e8d5df;
+  --color-mauve-300: #d4b0c3;
+  --color-mauve-400: #b87a9a;
+  --color-mauve-500: #9e5a7c;
+  --color-mauve-600: #854866;
+  --color-mauve-700: #6e3b54;
+  --color-mauve-800: #5c3347;
+  --color-mauve-900: #4e2e3e;
+
+  /* Warm neutrals – cream, soft taupe, deep charcoal */
+  --color-cream-50: #fdfcfb;
+  --color-cream-100: #f9f6f3;
+  --color-cream-200: #f2ebe4;
+  --color-cream-300: #e8dcd0;
+  --color-cream-400: #d9c7b5;
+  --color-cream-500: #c7ae97;
+
+  --color-ink-50: #f7f6f5;
+  --color-ink-100: #edebe9;
+  --color-ink-200: #d9d5d1;
+  --color-ink-300: #bdb6af;
+  --color-ink-400: #9a9086;
+  --color-ink-500: #7a6f65;
+  --color-ink-600: #5f564e;
+  --color-ink-700: #4a433c;
+  --color-ink-800: #3d3732;
+  --color-ink-900: #342f2b;
+  --color-ink-950: #1c1917;
+
+  /* Soft gold accent (subtle highlights, icons, status) */
+  --color-gold-400: #e8c87a;
+  --color-gold-500: #d4af5a;
+  --color-gold-600: #b8923f;
+
+  /* Semantic tokens, mapped onto the palette ----------------------------- */
+  --color-app: #1c1917; /* ink-950 */
+  --color-surface: #342f2b; /* ink-900 */
+  --color-line: #4a433c; /* ink-700 */
+  --color-bubble: #e03e63; /* love-500 */
+  --color-ink: #fdfcfb; /* cream-50 */
+  --color-muted: #d4b0c3; /* mauve-300 */
+  --color-rose: #f4a8b8; /* love-300 */
+  --color-gold: #d4af5a; /* gold-500 */
 }
 
 html,
@@ -30,4 +94,28 @@ body {
 ::selection {
   background-color: var(--color-bubble);
   color: var(--color-ink);
+}
+
+/* Heart burst when a nudge arrives */
+@keyframes heart-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) translateY(24px);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.15) translateY(0);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1) translateY(-28px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-96px);
+  }
+}
+
+.heart-burst {
+  animation: heart-burst 1.6s ease-out forwards;
 }

@@ -1,12 +1,46 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, CheckCheck, LogOut, Reply, Send, Users, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import {
+  Check,
+  CheckCheck,
+  EyeOff,
+  Heart,
+  LogOut,
+  Paperclip,
+  Reply,
+  Send,
+  Smile,
+  Users,
+  X,
+} from 'lucide-react'
 import Avatar from '../components/Avatar'
+import MessageMedia from '../components/MessageMedia'
 import ProfileDialog from '../components/ProfileDialog'
+import VoiceRecorder from '../components/VoiceRecorder'
+import { MAX_MEDIA_BYTES, mediaKindForFile } from '../lib/media'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store'
 import { useChatRoom, type MessageRow, type Profile } from '../hooks/useChatRoom'
 
 const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍']
+
+const MOODS = [
+  { key: 'missing_you', label: 'Missing you', emoji: '💗' },
+  { key: 'busy_work', label: 'Busy at work', emoji: '💼' },
+  { key: 'hungry', label: 'Hungry', emoji: '🍜' },
+  { key: 'sleepy', label: 'Sleepy', emoji: '😴' },
+  { key: 'happy', label: 'Happy', emoji: '☀️' },
+  { key: 'thinking', label: 'Thinking of you', emoji: '💭' },
+] as const
+
+function moodOf(key: string | null | undefined) {
+  return MOODS.find((mood) => mood.key === key)
+}
+
+type Attachment = {
+  file: File
+  previewUrl: string
+  viewOnce: boolean
+}
 
 function nameOf(profile: Profile | undefined, fallback = 'Unknown') {
   return profile?.display_name ?? profile?.email ?? fallback
@@ -30,6 +64,16 @@ function typingLabel(names: string[]) {
   return 'Several people are typing…'
 }
 
+function previewOf(message: MessageRow | undefined) {
+  if (!message) return 'Original message'
+  if (message.kind === 'audio') return '🎤 Voice note'
+  if (message.kind === 'image') {
+    return message.view_once ? '👁️ View-once photo' : '📷 Photo'
+  }
+  if (message.kind === 'video') return '🎬 Video'
+  return message.content
+}
+
 export default function Chat() {
   const user = useAuthStore((state) => state.user)
   const {
@@ -42,7 +86,12 @@ export default function Chat() {
     typingIds,
     sendMessage,
     sendTyping,
+    sendNudge,
+    lastNudge,
     toggleReaction,
+    sendMediaMessage,
+    markViewOnceOpened,
+    updateLocalProfile,
   } = useChatRoom(user)
 
   const [draft, setDraft] = useState('')
@@ -50,14 +99,28 @@ export default function Chat() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [pickerFor, setPickerFor] = useState<string | null>(null)
+  const [attachment, setAttachment] = useState<Attachment | null>(null)
+  const [sendingMedia, setSendingMedia] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [recordingVoice, setRecordingVoice] = useState(false)
+  const [moodPickerOpen, setMoodPickerOpen] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const longPressTimer = useRef<number | null>(null)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const attachmentUrlRef = useRef<string | null>(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, typingIds.length])
+
+  // Release the attachment preview URL when the chat unmounts.
+  useEffect(() => {
+    return () => {
+      if (attachmentUrlRef.current) URL.revokeObjectURL(attachmentUrlRef.current)
+    }
+  }, [])
 
   const participants = useMemo(
     () =>
@@ -79,10 +142,59 @@ export default function Chat() {
     return map
   }, [reactions])
 
+  const clearAttachment = () => {
+    if (attachmentUrlRef.current) URL.revokeObjectURL(attachmentUrlRef.current)
+    attachmentUrlRef.current = null
+    setAttachment(null)
+  }
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+
+    const kind = mediaKindForFile(file)
+    if (kind !== 'image' && kind !== 'video') {
+      setError('Choose a photo or a video')
+      return
+    }
+    if (file.size > MAX_MEDIA_BYTES) {
+      setError('File must be 50 MB or smaller')
+      return
+    }
+
+    if (attachmentUrlRef.current) URL.revokeObjectURL(attachmentUrlRef.current)
+    const previewUrl = URL.createObjectURL(file)
+    attachmentUrlRef.current = previewUrl
+    setAttachment({ file, previewUrl, viewOnce: false })
+  }
+
   const handleSend = async () => {
+    setError('')
+
+    if (attachment) {
+      setSendingMedia(true)
+      setUploadProgress(0)
+      try {
+        await sendMediaMessage(attachment.file, {
+          viewOnce: attachment.viewOnce,
+          replyToId: replyTo?.id ?? null,
+          onProgress: setUploadProgress,
+        })
+        setReplyTo(null)
+        clearAttachment()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not send attachment')
+      } finally {
+        setSendingMedia(false)
+        setUploadProgress(null)
+      }
+      return
+    }
+
     const text = draft.trim()
     if (!text) return
-    setError('')
     setDraft('')
     const replyId = replyTo?.id ?? null
     setReplyTo(null)
@@ -92,6 +204,37 @@ export default function Chat() {
       setDraft(text)
       setError(err instanceof Error ? err.message : 'Could not send message')
     }
+  }
+
+  const handleVoiceRecorded = async (file: File, durationMs: number) => {
+    setError('')
+    setSendingMedia(true)
+    setUploadProgress(0)
+    try {
+      await sendMediaMessage(file, {
+        durationMs,
+        replyToId: replyTo?.id ?? null,
+        onProgress: setUploadProgress,
+      })
+      setReplyTo(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send voice note')
+    } finally {
+      setSendingMedia(false)
+      setUploadProgress(null)
+    }
+  }
+
+  const handleSetMood = async (mood: string | null) => {
+    if (!user) return
+    setMoodPickerOpen(false)
+    const mood_updated_at = new Date().toISOString()
+    updateLocalProfile(user.id, { mood, mood_updated_at })
+    const { error: moodError } = await supabase
+      .from('profiles')
+      .update({ mood, mood_updated_at })
+      .eq('id', user.id)
+    if (moodError) setError('Could not update your mood')
   }
 
   const handleLogout = () => {
@@ -108,9 +251,12 @@ export default function Chat() {
   const currentProfile = user ? profiles[user.id] : undefined
   const onlineCount = onlineIds.length
   const typingNames = typingIds.map((id) => nameOf(profiles[id], 'Someone'))
+  const canSend = Boolean(attachment) || Boolean(draft.trim())
+  const showRecorder = recordingVoice || (!canSend && !sendingMedia)
+  const attachmentKind = attachment ? mediaKindForFile(attachment.file) : null
 
   return (
-    <div className="flex h-screen bg-app text-ink">
+    <div className="flex h-dvh overflow-hidden bg-app text-ink">
       {/* Sidebar */}
       <aside className="hidden w-72 flex-col border-r border-line bg-surface md:flex">
         <div className="flex items-center gap-2 border-b border-line px-4 py-4">
@@ -152,8 +298,8 @@ export default function Chat() {
       </aside>
 
       {/* Main chat area */}
-      <main className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
+      <main className="flex min-h-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3">
           <button
             onClick={() => setProfileOpen(true)}
             className="flex items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-line/40"
@@ -181,8 +327,95 @@ export default function Chat() {
           </button>
         </header>
 
+        {/* Live mood strip */}
+        <div className="relative flex shrink-0 items-center gap-2 border-b border-line bg-surface/60 px-3 py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+            {participants.every((profile) => !moodOf(profile.mood)) && (
+              <span className="text-[11px] text-muted">
+                Set a mood so they know how you feel.
+              </span>
+            )}
+            {participants.map((profile) => {
+              const mood = moodOf(profile.mood)
+              if (!mood) return null
+              const isMine = profile.id === user?.id
+              return (
+                <span
+                  key={profile.id}
+                  className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
+                    isMine
+                      ? 'border-love-700 bg-love-600/15 text-love-200'
+                      : 'border-mauve-800 bg-mauve-900/40 text-mauve-200'
+                  }`}
+                >
+                  <span aria-hidden>{mood.emoji}</span>
+                  <span className="font-medium">
+                    {isMine ? 'You' : nameOf(profile).split(' ')[0]}
+                  </span>
+                  <span className="opacity-80">{mood.label}</span>
+                </span>
+              )
+            })}
+          </div>
+
+          <button
+            onClick={() => setMoodPickerOpen((open) => !open)}
+            className="flex shrink-0 items-center gap-1 rounded-full border border-mauve-800 px-2 py-0.5 text-[11px] text-mauve-200 hover:border-love-700 hover:text-love-200"
+            aria-label="Set your mood"
+          >
+            <Smile className="h-3.5 w-3.5" />
+            {currentProfile?.mood ? moodOf(currentProfile.mood)?.emoji ?? 'Mood' : 'Mood'}
+          </button>
+          <button
+            onClick={sendNudge}
+            className="flex shrink-0 items-center gap-1 rounded-full border border-love-700 bg-love-600/20 px-2 py-0.5 text-[11px] font-medium text-love-200 hover:bg-love-600/30"
+            title="Thinking of you"
+          >
+            <Heart className="h-3.5 w-3.5" />
+            Nudge
+          </button>
+
+          {moodPickerOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                onClick={() => setMoodPickerOpen(false)}
+              />
+              <div className="absolute right-2 top-full z-30 mt-1 w-60 rounded-xl border border-mauve-800 bg-surface p-2 shadow-2xl">
+                <p className="px-2 pb-1 pt-0.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+                  How are you feeling?
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  {MOODS.map((mood) => (
+                    <button
+                      key={mood.key}
+                      onClick={() => void handleSetMood(mood.key)}
+                      className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-line/60 ${
+                        currentProfile?.mood === mood.key
+                          ? 'bg-love-600/20 text-love-200'
+                          : 'text-ink'
+                      }`}
+                    >
+                      <span aria-hidden>{mood.emoji}</span>
+                      <span className="truncate">{mood.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {currentProfile?.mood && (
+                  <button
+                    onClick={() => void handleSetMood(null)}
+                    className="mt-1 w-full rounded-lg px-2 py-1.5 text-left text-xs text-muted hover:bg-line/60 hover:text-ink"
+                  >
+                    Clear mood
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
         <div
-          className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
           onClick={() => setPickerFor(null)}
         >
           {loading && (
@@ -274,9 +507,7 @@ export default function Chat() {
                               ? nameOf(profiles[original.sender_id])
                               : 'Reply'}
                           </p>
-                          <p className="line-clamp-2">
-                            {original?.content ?? 'Original message'}
-                          </p>
+                          <p className="line-clamp-2">{previewOf(original)}</p>
                         </div>
                       )}
                       {!isMine && (
@@ -284,9 +515,19 @@ export default function Chat() {
                           {nameOf(profile)}
                         </p>
                       )}
-                      <p className="whitespace-pre-wrap break-words text-sm">
-                        {message.content}
-                      </p>
+
+                      {message.kind !== 'text' ? (
+                        <MessageMedia
+                          message={message}
+                          isMine={isMine}
+                          onViewOnceOpened={markViewOnceOpened}
+                        />
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-sm">
+                          {message.content}
+                        </p>
+                      )}
+
                       <div
                         className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                           isMine ? 'text-ink/70' : 'text-muted'
@@ -366,8 +607,12 @@ export default function Chat() {
           <div ref={bottomRef} />
         </div>
 
-        <div className="border-t border-line bg-surface p-3">
-          <div className="h-5 px-1 text-xs text-rose">{typingLabel(typingNames)}</div>
+        <div className="shrink-0 border-t border-line bg-surface p-3">
+          <div className="h-5 px-1 text-xs text-rose">
+            {sendingMedia
+              ? `Uploading${uploadProgress !== null ? ` ${uploadProgress}%` : ''}…`
+              : typingLabel(typingNames)}
+          </div>
 
           {replyTo && (
             <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border-l-2 border-rose bg-app px-3 py-2">
@@ -375,7 +620,7 @@ export default function Chat() {
                 <p className="text-xs font-medium text-rose">
                   Replying to {nameOf(profiles[replyTo.sender_id])}
                 </p>
-                <p className="truncate text-xs text-muted">{replyTo.content}</p>
+                <p className="truncate text-xs text-muted">{previewOf(replyTo)}</p>
               </div>
               <button
                 onClick={() => setReplyTo(null)}
@@ -387,38 +632,148 @@ export default function Chat() {
             </div>
           )}
 
+          {attachment && (
+            <div className="mb-2 flex items-center gap-3 rounded-lg border border-mauve-800 bg-app p-2">
+              {attachmentKind === 'image' ? (
+                <img
+                  src={attachment.previewUrl}
+                  alt="Attachment preview"
+                  className="h-14 w-14 rounded-md object-cover"
+                />
+              ) : (
+                <video
+                  src={attachment.previewUrl}
+                  muted
+                  preload="metadata"
+                  className="h-14 w-14 rounded-md object-cover"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm text-ink">
+                  {attachment.file.name || 'Attachment'}
+                </p>
+                <p className="text-xs text-muted">
+                  {(attachment.file.size / (1024 * 1024)).toFixed(1)} MB
+                </p>
+                {attachmentKind === 'image' && (
+                  <button
+                    onClick={() =>
+                      setAttachment((prev) =>
+                        prev ? { ...prev, viewOnce: !prev.viewOnce } : prev,
+                      )
+                    }
+                    className={`mt-1 flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${
+                      attachment.viewOnce
+                        ? 'bg-gold-500/15 text-gold-400'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    <EyeOff className="h-3 w-3" />
+                    {attachment.viewOnce ? 'View once: on' : 'View once'}
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={clearAttachment}
+                className="text-muted hover:text-ink"
+                aria-label="Remove attachment"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {error && <p className="mb-2 px-1 text-sm text-rose">{error}</p>}
+
           <div className="flex items-center gap-2">
-            <input
-              type="text"
-              placeholder="Type a message..."
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value)
-                sendTyping()
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void handleSend()
-              }}
-              className="flex-1 rounded-full border border-line bg-app px-4 py-2 text-ink placeholder:text-muted outline-none focus:border-rose"
-            />
-            <button
-              onClick={() => void handleSend()}
-              disabled={!draft.trim()}
-              className="rounded-full bg-bubble p-2.5 text-ink hover:bg-rose disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Send message"
-            >
-              <Send className="h-5 w-5" />
-            </button>
+            {!recordingVoice && (
+              <>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={sendingMedia}
+                  className="rounded-full border border-line p-2.5 text-muted hover:text-rose disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Attach photo or video"
+                  title="Attach photo or video"
+                >
+                  <Paperclip className="h-5 w-5" />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <input
+                  type="text"
+                  placeholder="Type a message..."
+                  value={draft}
+                  onChange={(event) => {
+                    setDraft(event.target.value)
+                    sendTyping()
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void handleSend()
+                  }}
+                  className="flex-1 rounded-full border border-line bg-app px-4 py-2 text-ink placeholder:text-muted outline-none focus:border-rose"
+                />
+              </>
+            )}
+
+            {canSend && !recordingVoice && (
+              <button
+                onClick={() => void handleSend()}
+                disabled={sendingMedia}
+                className="rounded-full bg-bubble p-2.5 text-ink hover:bg-rose disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Send"
+              >
+                <Send className="h-5 w-5" />
+              </button>
+            )}
+
+            {showRecorder && (
+              <VoiceRecorder
+                onRecorded={handleVoiceRecorded}
+                onError={setError}
+                onRecordingChange={setRecordingVoice}
+                disabled={sendingMedia}
+              />
+            )}
           </div>
         </div>
       </main>
+
+      {/* Heart burst when either partner sends a nudge */}
+      {lastNudge && (
+        <div
+          key={lastNudge.id}
+          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center"
+          aria-hidden
+        >
+          <div className="relative">
+            <div className="heart-burst text-7xl">💗</div>
+            <span
+              className="heart-burst absolute -left-12 top-3 text-3xl"
+              style={{ animationDelay: '120ms' }}
+            >
+              💕
+            </span>
+            <span
+              className="heart-burst absolute -right-12 top-6 text-4xl"
+              style={{ animationDelay: '240ms' }}
+            >
+              💖
+            </span>
+          </div>
+        </div>
+      )}
 
       {profileOpen && user && (
         <ProfileDialog
           user={user}
           profile={currentProfile}
           onClose={() => setProfileOpen(false)}
+          onSaved={(updates) => updateLocalProfile(user.id, updates)}
         />
       )}
     </div>

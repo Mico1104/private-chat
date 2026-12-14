@@ -1,14 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import {
+  compressImage,
+  deleteChatMedia,
+  MAX_MEDIA_BYTES,
+  mediaKindForFile,
+  mediaTypeForFile,
+  uploadChatMedia,
+} from '../lib/media'
 
 export type Profile = {
   id: string
   email: string | null
   display_name: string | null
   avatar_url: string | null
+  mood: string | null
+  mood_updated_at: string | null
   last_seen_at: string
 }
+
+export type MessageKind = 'text' | 'image' | 'video' | 'audio'
 
 export type MessageRow = {
   id: string
@@ -16,6 +28,13 @@ export type MessageRow = {
   content: string
   created_at: string
   reply_to_id: string | null
+  kind: MessageKind
+  media_path: string | null
+  media_mime: string | null
+  media_duration_ms: number | null
+  view_once: boolean
+  viewed_at: string | null
+  viewed_by: string | null
 }
 
 export type ReactionRow = {
@@ -35,6 +54,12 @@ type PresenceMeta = {
   online_at: string
 }
 
+export type NudgeEvent = {
+  id: string
+  from: string
+  at: string
+}
+
 const TYPING_IDLE_MS = 2000
 const TYPING_THROTTLE_MS = 1500
 const TYPING_SAFETY_CLEAR_MS = 4000
@@ -46,6 +71,7 @@ export function useChatRoom(user: User | null) {
   const [reactions, setReactions] = useState<ReactionRow[]>([])
   const [onlineIds, setOnlineIds] = useState<string[]>([])
   const [typingIds, setTypingIds] = useState<string[]>([])
+  const [lastNudge, setLastNudge] = useState<NudgeEvent | null>(null)
   const [pageVisible, setPageVisible] = useState(
     () => document.visibilityState === 'visible',
   )
@@ -180,6 +206,14 @@ export function useChatRoom(user: User | null) {
       )
       .on(
         'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const row = payload.new as MessageRow
+          setMessages((prev) => prev.map((m) => (m.id === row.id ? row : m)))
+        },
+      )
+      .on(
+        'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles' },
         (payload) => {
           const row = payload.new as Profile
@@ -265,6 +299,15 @@ export function useChatRoom(user: User | null) {
           }, TYPING_SAFETY_CLEAR_MS)
         }
       })
+      .on('broadcast', { event: 'nudge' }, ({ payload }) => {
+        const nudge = payload as NudgeEvent
+        if (nudge.from === user.id) return
+        // Subtle double-tap pattern; browsers without it just show the hearts.
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          navigator.vibrate([20, 40, 20])
+        }
+        setLastNudge(nudge)
+      })
       .subscribe((status) => {
         subscribedRef.current = status === 'SUBSCRIBED'
         if (status === 'SUBSCRIBED') {
@@ -316,6 +359,24 @@ export function useChatRoom(user: User | null) {
     }, TYPING_IDLE_MS)
   }, [user])
 
+  const sendNudge = useCallback(() => {
+    if (!user) return
+    const nudge: NudgeEvent = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      from: user.id,
+      at: new Date().toISOString(),
+    }
+    if (channelRef.current && subscribedRef.current) {
+      void channelRef.current.send({
+        type: 'broadcast',
+        event: 'nudge',
+        payload: nudge,
+      })
+    }
+    // Show the heart burst locally too.
+    setLastNudge(nudge)
+  }, [user])
+
   const sendMessage = useCallback(
     async (text: string, replyToId?: string | null) => {
       if (!user) return
@@ -339,6 +400,7 @@ export function useChatRoom(user: User | null) {
         .insert({
           sender_id: user.id,
           content,
+          kind: 'text',
           reply_to_id: replyToId ?? null,
         })
         .select()
@@ -350,6 +412,17 @@ export function useChatRoom(user: User | null) {
       )
     },
     [user],
+  )
+
+  // Apply profile changes locally so the new name/avatar shows immediately,
+  // before the Realtime UPDATE round-trip arrives.
+  const updateLocalProfile = useCallback(
+    (id: string, updates: Partial<Omit<Profile, 'id'>>) => {
+      setProfiles((prev) =>
+        prev[id] ? { ...prev, [id]: { ...prev[id], ...updates } } : prev,
+      )
+    },
+    [],
   )
 
   const toggleReaction = useCallback(
@@ -396,6 +469,85 @@ export function useChatRoom(user: User | null) {
     [user, reactions],
   )
 
+  const sendMediaMessage = useCallback(
+    async (
+      file: File,
+      options?: {
+        viewOnce?: boolean
+        durationMs?: number
+        replyToId?: string | null
+        onProgress?: (percent: number) => void
+      },
+    ) => {
+      if (!user) return
+      const kind = mediaKindForFile(file)
+      if (!kind) throw new Error('Only photos, videos and voice notes can be sent')
+
+      // Shrink photos first: phone cameras produce multi-MB files that are
+      // slow or impossible to upload on a mobile connection.
+      const payload =
+        kind === 'image' ? await compressImage(file, { maxDimension: 1600 }) : file
+      if (payload.size > MAX_MEDIA_BYTES) throw new Error('File must be 50 MB or smaller')
+
+      const path = await uploadChatMedia(user.id, payload, options?.onProgress)
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          sender_id: user.id,
+          content: '',
+          kind,
+          media_path: path,
+          media_mime: mediaTypeForFile(payload),
+          media_duration_ms: options?.durationMs
+            ? Math.round(options.durationMs)
+            : null,
+          view_once: kind === 'image' && Boolean(options?.viewOnce),
+          reply_to_id: options?.replyToId ?? null,
+        })
+        .select()
+        .single()
+
+      if (error) {
+        // Don't leave an orphaned object behind if the message row fails.
+        await deleteChatMedia(path).catch(() => {})
+        throw error
+      }
+
+      setMessages((prev) =>
+        prev.some((m) => m.id === data.id) ? prev : [...prev, data as MessageRow],
+      )
+    },
+    [user],
+  )
+
+  // Claims a view-once photo for this recipient, then removes it from Storage.
+  const markViewOnceOpened = useCallback(
+    async (messageId: string, path: string) => {
+      const { error } = await supabase.rpc('mark_view_once_opened', {
+        p_message_id: messageId,
+      })
+      if (error) {
+        console.error('Could not mark view-once media as opened:', error)
+        return
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? { ...m, viewed_at: new Date().toISOString(), viewed_by: user?.id ?? null }
+            : m,
+        ),
+      )
+
+      try {
+        await deleteChatMedia(path)
+      } catch (err) {
+        console.error('Could not delete view-once media:', err)
+      }
+    },
+    [user],
+  )
+
   const sortedMessages = useMemo(
     () =>
       [...messages].sort((a, b) => a.created_at.localeCompare(b.created_at)),
@@ -412,6 +564,11 @@ export function useChatRoom(user: User | null) {
     typingIds,
     sendMessage,
     sendTyping,
+    sendNudge,
+    lastNudge,
     toggleReaction,
+    sendMediaMessage,
+    markViewOnceOpened,
+    updateLocalProfile,
   }
 }

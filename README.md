@@ -16,8 +16,16 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 - Live presence: online dots and "last seen" timestamps
 - Typing indicators (Realtime Broadcast)
 - Read receipts (single/double check), emoji reactions (double-tap or long-press), and swipe-to-reply with quoted replies
+- Voice notes recorded in the browser (Web Audio / MediaRecorder) and shared photos/videos, stored in a private Supabase Storage bucket
+- Ephemeral view-once photos: recipients see a blurred preview, and the file is deleted from Storage once opened
+- Live mood badges (Missing you, Busy at work, Hungry, Sleepy…) synced over Realtime, plus a "Nudge" button that vibrates the other phone (where supported) and plays a heart burst
 - WhatsApp-style profiles: display name and profile picture (Supabase Storage)
 - Midnight Rose & Warm Velvet dark theme
+
+> Voice notes need microphone permission and a secure context (HTTPS or `localhost`).
+> View-once photos are a best-effort privacy feature: the UI and Storage policies
+> delete and hide the image after the first open, but a determined recipient could
+> still capture what they see on screen.
 
 ## Deploying to Vercel
 

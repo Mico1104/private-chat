@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Camera, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { compressImage } from '../lib/media'
 import type { Profile } from '../hooks/useChatRoom'
 import Avatar from './Avatar'
 
@@ -9,11 +10,17 @@ type ProfileDialogProps = {
   user: User
   profile: Profile | undefined
   onClose: () => void
+  onSaved?: (updates: { display_name: string; avatar_url?: string }) => void
 }
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
-export default function ProfileDialog({ user, profile, onClose }: ProfileDialogProps) {
+export default function ProfileDialog({
+  user,
+  profile,
+  onClose,
+  onSaved,
+}: ProfileDialogProps) {
   const fallbackName = user.email?.split('@')[0] ?? 'You'
   const [displayName, setDisplayName] = useState(profile?.display_name ?? fallbackName)
   const [file, setFile] = useState<File | null>(null)
@@ -53,10 +60,16 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
     try {
       let avatarUrl: string | undefined
       if (file) {
+        // Resize before uploading: a full camera photo as an avatar makes every
+        // chat load it slowly.
+        const avatar = await compressImage(file, { maxDimension: 512, quality: 0.85 })
         const path = `${user.id}/avatar`
         const { error: uploadError } = await supabase.storage
           .from('avatars')
-          .upload(path, file, { upsert: true, contentType: file.type })
+          .upload(path, avatar, {
+            upsert: true,
+            contentType: avatar.type.split(';')[0] || 'image/jpeg',
+          })
         if (uploadError) throw uploadError
         const { data } = supabase.storage.from('avatars').getPublicUrl(path)
         // Version the URL so browsers don't show a cached old picture.
@@ -74,6 +87,7 @@ export default function ProfileDialog({ user, profile, onClose }: ProfileDialogP
         .eq('id', user.id)
       if (updateError) throw updateError
 
+      onSaved?.(updates)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save profile')
