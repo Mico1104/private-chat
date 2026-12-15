@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Lock, Mail, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import type { Gender } from '../lib/pronouns'
 
 type Mode = 'signin' | 'signup'
 
@@ -8,6 +9,7 @@ export default function Login() {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [gender, setGender] = useState<Gender | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,12 +20,19 @@ export default function Login() {
     event.preventDefault()
     setError('')
     setNotice('')
+
+    if (isSignup && !gender) {
+      setError('Choose male or female so the app knows how to refer to your partner.')
+      return
+    }
+
     setLoading(true)
     try {
       if (isSignup) {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { data: { gender } },
         })
         if (error) throw error
         if (!data.session) {
@@ -92,6 +101,34 @@ export default function Login() {
               className="w-full rounded-lg border border-line bg-app py-2.5 pl-10 pr-3 text-ink placeholder:text-muted outline-none focus:border-rose"
             />
           </div>
+
+          {isSignup && (
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-muted">I am</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(['male', 'female'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      setGender(option)
+                      setError('')
+                    }}
+                    className={`rounded-lg border py-2 text-sm font-medium transition ${
+                      gender === option
+                        ? 'border-love-600 bg-love-600/20 text-love-200'
+                        : 'border-line text-muted hover:border-love-700 hover:text-ink'
+                    }`}
+                  >
+                    {option === 'male' ? 'Male' : 'Female'}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-muted">
+                We use this to refer to your partner as she or he.
+              </p>
+            </div>
+          )}
 
           {error && <p className="text-sm text-rose">{error}</p>}
           {notice && <p className="text-sm text-gold">{notice}</p>}

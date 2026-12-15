@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import { Camera, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { compressImage } from '../lib/media'
+import type { Gender } from '../lib/pronouns'
 import type { Profile } from '../hooks/useChatRoom'
 import Avatar from './Avatar'
 
@@ -10,7 +11,11 @@ type ProfileDialogProps = {
   user: User
   profile: Profile | undefined
   onClose: () => void
-  onSaved?: (updates: { display_name: string; avatar_url?: string }) => void
+  onSaved?: (updates: {
+    display_name: string
+    avatar_url?: string
+    gender?: Gender
+  }) => void
 }
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
@@ -23,6 +28,13 @@ export default function ProfileDialog({
 }: ProfileDialogProps) {
   const fallbackName = user.email?.split('@')[0] ?? 'You'
   const [displayName, setDisplayName] = useState(profile?.display_name ?? fallbackName)
+  const [gender, setGender] = useState<Gender | null>(() => {
+    if (profile?.gender) return profile.gender
+    const metadataGender = user.user_metadata?.gender
+    return metadataGender === 'male' || metadataGender === 'female'
+      ? metadataGender
+      : null
+  })
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -76,10 +88,11 @@ export default function ProfileDialog({
         avatarUrl = `${data.publicUrl}?v=${Date.now()}`
       }
 
-      const updates: { display_name: string; avatar_url?: string } = {
+      const updates: { display_name: string; avatar_url?: string; gender?: Gender } = {
         display_name: displayName.trim() || fallbackName,
       }
       if (avatarUrl) updates.avatar_url = avatarUrl
+      if (gender) updates.gender = gender
 
       const { error: updateError } = await supabase
         .from('profiles')
@@ -146,6 +159,27 @@ export default function ProfileDialog({
           maxLength={40}
           className="mb-4 w-full rounded-lg border border-line bg-app px-3 py-2 text-ink outline-none focus:border-rose"
         />
+
+        <p className="mb-1 text-sm font-medium text-muted">I am</p>
+        <div className="mb-1 grid grid-cols-2 gap-2">
+          {(['male', 'female'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setGender(option)}
+              className={`rounded-lg border py-2 text-sm font-medium transition ${
+                gender === option
+                  ? 'border-love-600 bg-love-600/20 text-love-200'
+                  : 'border-line text-muted hover:border-love-700 hover:text-ink'
+              }`}
+            >
+              {option === 'male' ? 'Male' : 'Female'}
+            </button>
+          ))}
+        </div>
+        <p className="mb-4 text-xs text-muted">
+          This helps the app use the right words for your partner.
+        </p>
 
         {error && <p className="mb-3 text-sm text-rose">{error}</p>}
 

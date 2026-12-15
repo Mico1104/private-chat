@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import type { Gender } from '../lib/pronouns'
 import {
   compressImage,
   deleteChatMedia,
@@ -17,6 +18,7 @@ export type Profile = {
   avatar_url: string | null
   mood: string | null
   mood_updated_at: string | null
+  gender: Gender | null
   last_seen_at: string
 }
 
@@ -89,10 +91,16 @@ export function useChatRoom(user: User | null) {
     let cancelled = false
 
     const load = async () => {
+      const metadataGender = user.user_metadata?.gender
+      const gender: Gender | null =
+        metadataGender === 'male' || metadataGender === 'female'
+          ? metadataGender
+          : null
+
       const { error: profileError } = await supabase
         .from('profiles')
         .upsert(
-          { id: user.id, email: user.email },
+          { id: user.id, email: user.email, ...(gender ? { gender } : {}) },
           { onConflict: 'id', ignoreDuplicates: true },
         )
       if (profileError) console.error('Could not create profile:', profileError)

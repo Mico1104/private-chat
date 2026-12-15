@@ -4,6 +4,7 @@ import { Lock, Send, Sparkles } from 'lucide-react'
 import { useDailyPrompt } from '../hooks/useDailyPrompt'
 import type { Profile } from '../hooks/useChatRoom'
 import { formatPromptDate } from '../lib/prompts'
+import { partnerPronouns } from '../lib/pronouns'
 
 type DailyPromptPanelProps = {
   user: User
@@ -16,6 +17,11 @@ function nameOf(profile: Profile | undefined, fallback = 'Your person') {
 
 export default function DailyPromptPanel({ user, profiles }: DailyPromptPanelProps) {
   const { today, prompt, answers, loading, submit } = useDailyPrompt(user)
+  const partnerAnswer = answers.find((answer) => answer.user_id !== user.id)
+  const pronouns = partnerPronouns(
+    profiles[user.id]?.gender,
+    partnerAnswer ? profiles[partnerAnswer.user_id]?.gender : null,
+  )
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
@@ -89,7 +95,9 @@ export default function DailyPromptPanel({ user, profiles }: DailyPromptPanelPro
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] text-muted">
-                {editing ? 'Your partner still cannot see this.' : ''}
+                {editing
+                  ? `Still hidden from ${pronouns.object} until you both answer.`
+                  : ''}
               </span>
               <button
                 onClick={() => void handleSubmit()}

@@ -17,6 +17,7 @@ import type { Profile } from '../hooks/useChatRoom'
 import { useSignedUrl } from '../hooks/useSignedUrl'
 import AudioPlayer from './AudioPlayer'
 import VoiceRecorder from './VoiceRecorder'
+import { partnerPronouns, thirdPerson } from '../lib/pronouns'
 import {
   formatCountdown,
   formatUnlockDate,
@@ -37,7 +38,7 @@ const KINDS: { key: VaultKind; label: string; icon: typeof StickyNote }[] = [
   { key: 'video', label: 'Video', icon: Video },
 ]
 
-function nameOf(profile: Profile | undefined, fallback = 'them') {
+function nameOf(profile: Profile | undefined, fallback = 'your person') {
   return profile?.display_name ?? profile?.email ?? fallback
 }
 
@@ -76,6 +77,10 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
   const previewUrlRef = useRef<string | null>(null)
 
   const partnerName = nameOf(partnerId ? profiles[partnerId] : undefined, 'your person')
+  const pronouns = partnerPronouns(
+    profiles[user.id]?.gender,
+    partnerId ? profiles[partnerId]?.gender : null,
+  )
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
@@ -158,6 +163,10 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
     setSaving(true)
     setProgress(kind === 'note' ? null : 0)
     try {
+      if (kind === 'note' && !body.trim()) {
+        throw new Error(`Write something for ${pronouns.object} to read`)
+      }
+
       let triggerLabel: string | null = null
       let unlockAtIso: string | null = null
 
@@ -222,7 +231,7 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
         <div>
           <h3 className="font-semibold text-ink">Vault & love notes</h3>
           <p className="text-xs text-muted">
-            Sealed surprises that open on a date or when {partnerName} needs them.
+            Sealed surprises that open on a date, or whenever {partnerName} needs one.
           </p>
         </div>
         {!composing && (
@@ -293,7 +302,7 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
             onChange={(event) => setBody(event.target.value)}
             placeholder={
               kind === 'note'
-                ? 'Write the note they will find here…'
+                ? `Write the note ${pronouns.subject} will find here…`
                 : 'Add a caption (optional)…'
             }
             rows={kind === 'note' ? 4 : 2}
@@ -346,7 +355,9 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
                 disabled={saving}
               />
               <p className="text-xs text-muted">
-                {file ? 'Voice note ready to seal.' : 'Record a voice note for them.'}
+                {file
+                  ? 'Voice note ready to seal.'
+                  : `Record a voice note for ${pronouns.object}.`}
               </p>
             </div>
           )}
@@ -364,7 +375,7 @@ export default function VaultPanel({ user, profiles, partnerId }: VaultPanelProp
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                When they tap
+                When {pronouns.subject} {thirdPerson(pronouns, 'tap')}
               </button>
               <button
                 onClick={() => setMode('date')}

@@ -8,6 +8,7 @@ import {
   type WouldYouRatherState,
 } from '../hooks/useGames'
 import type { Profile } from '../hooks/useChatRoom'
+import { partnerPronouns } from '../lib/pronouns'
 
 type GamesPanelProps = {
   user: User
@@ -273,6 +274,11 @@ function WouldYouRatherCard({
   const myVote = votes[user.id]
   const voters = Object.keys(votes)
   const revealed = voters.length >= 2
+  const partnerProfileId = Object.keys(profiles).find((id) => id !== user.id)
+  const pronouns = partnerPronouns(
+    profiles[user.id]?.gender,
+    partnerProfileId ? profiles[partnerProfileId]?.gender : null,
+  )
   const counts: [number, number] = [0, 0]
   for (const choice of Object.values(votes)) counts[choice] += 1
 
@@ -286,7 +292,11 @@ function WouldYouRatherCard({
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-semibold text-ink">Would You Rather</p>
         <p className="text-[11px] text-muted">
-          {revealed ? 'Both answered' : myVote !== undefined ? 'Waiting for them…' : 'Your pick'}
+          {revealed
+            ? 'Both answered'
+            : myVote !== undefined
+              ? `Waiting for ${pronouns.object}…`
+              : 'Your pick'}
         </p>
       </div>
 

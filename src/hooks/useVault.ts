@@ -123,7 +123,7 @@ export function useVault(user: User | null) {
 
       const body = input.body?.trim() || null
       if (input.kind === 'note' && !body) {
-        throw new Error('Write something for them to read')
+        throw new Error('Write something for your partner to read')
       }
 
       const { data, error } = await supabase

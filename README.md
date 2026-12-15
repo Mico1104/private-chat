@@ -7,7 +7,7 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 1. Copy `.env.example` to `.env.local` and fill in your project URL and anon/publishable key (Supabase dashboard → Project Settings → API).
 2. Auth uses email + password. Email confirmation is enabled by default on hosted projects; either confirm via the email link or turn off **Confirm email** in the dashboard (Authentication → Providers → Email) while developing.
 3. Set the **Site URL** (Authentication → URL Configuration) to your production URL (for example your Vercel deployment). Add `http://localhost:5173` under **Additional Redirect URLs** so local development keeps working.
-4. Run the files in `supabase/migrations/` in order in the SQL Editor (or via `supabase db push`). They create the `profiles` and `messages` tables (with RLS), the avatar storage bucket, the Realtime publication, the media bucket, receipts/reactions/replies, live moods, message deletion, the vault, daily prompts, and the mini games, and revoke the public execute permission from the platform's `rls_auto_enable()` helper.
+4. Run the files in `supabase/migrations/` in order in the SQL Editor (or via `supabase db push`). They create the `profiles` and `messages` tables (with RLS), the avatar storage bucket, the Realtime publication, the media bucket, receipts/reactions/replies, live moods, message deletion, the vault, daily prompts, the mini games, and profile gender, and revoke the public execute permission from the platform's `rls_auto_enable()` helper.
 
 ## Features
 
@@ -23,6 +23,7 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 - Daily question: one shared prompt per day; neither partner sees the other's answer until both have replied
 - Mini couple games: live Tic-Tac-Toe and Would You Rather rounds that sync over Realtime
 - Live mood badges (Missing you, Busy at work, Hungry, Sleepy…) synced over Realtime, plus a "Nudge" button that vibrates the other phone (where supported) and plays a heart burst
+- Gendered copy: choose male or female at sign-up (or later in your profile) and the app refers to your partner as she or he, with a neutral fallback until it is set
 - WhatsApp-style profiles: display name and profile picture (Supabase Storage)
 - Midnight Rose & Warm Velvet dark theme
 

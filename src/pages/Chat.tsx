@@ -22,6 +22,7 @@ import MessageMedia from '../components/MessageMedia'
 import ProfileDialog from '../components/ProfileDialog'
 import VoiceRecorder from '../components/VoiceRecorder'
 import { MAX_MEDIA_BYTES, mediaKindForFile } from '../lib/media'
+import { partnerPronouns, thirdPerson } from '../lib/pronouns'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store'
 import { useChatRoom, type MessageRow, type Profile } from '../hooks/useChatRoom'
@@ -275,13 +276,14 @@ export default function Chat() {
   }
 
   const currentProfile = user ? profiles[user.id] : undefined
+  const partner = participants.find((profile) => profile.id !== user?.id)
+  const partnerId = partner?.id ?? null
+  const pronouns = partnerPronouns(currentProfile?.gender, partner?.gender)
   const onlineCount = onlineIds.length
   const typingNames = typingIds.map((id) => nameOf(profiles[id], 'Someone'))
   const canSend = Boolean(attachment) || Boolean(draft.trim())
   const showRecorder = recordingVoice || (!canSend && !sendingMedia)
   const attachmentKind = attachment ? mediaKindForFile(attachment.file) : null
-  const partner = participants.find((profile) => profile.id !== user?.id)
-  const partnerId = partner?.id ?? null
 
   return (
     <div className="flex h-dvh overflow-hidden bg-app text-ink">
@@ -384,12 +386,27 @@ export default function Chat() {
           </div>
         </header>
 
+        {currentProfile && !currentProfile.gender && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-love-900/25 px-4 py-1.5">
+            <p className="text-xs text-muted">
+              Set your gender so the app knows whether to call your partner she or he.
+            </p>
+            <button
+              onClick={() => setProfileOpen(true)}
+              className="shrink-0 rounded-full border border-love-700 px-2 py-0.5 text-[11px] font-medium text-love-200 hover:bg-love-600/20"
+            >
+              Set gender
+            </button>
+          </div>
+        )}
+
         {/* Live mood strip */}
         <div className="relative flex shrink-0 items-center gap-2 border-b border-line bg-surface/60 px-3 py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
             {participants.every((profile) => !moodOf(profile.mood)) && (
               <span className="text-[11px] text-muted">
-                Set a mood so they know how you feel.
+                Set a mood so {pronouns.subject} {thirdPerson(pronouns, 'know')} how you
+                feel.
               </span>
             )}
             {participants.map((profile) => {
