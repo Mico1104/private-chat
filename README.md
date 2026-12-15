@@ -26,6 +26,10 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 - Gendered copy: choose male or female at sign-up (or later in your profile) and the app refers to your partner as she or he, with a neutral fallback until it is set
 - WhatsApp-style profiles: display name and profile picture (Supabase Storage)
 - Midnight Rose & Warm Velvet dark theme
+- Love Dashboard: a romantic home screen with a greeting, your partner's live mood, a spotlight Love Frame (your photo + quote), a glowing "Continue Our Chat" banner with the latest message, and a horizontal strip of recent memories
+- Love Frame editor: pick a photo from your phone, write your own quote and author, and nudge the photo focus; saved on this device
+- Memory Lane: a two-column photo keepsake gallery. Add a photo, title, date and note, tap a memory for a full-screen preview, like it, or jump into Chat to talk about it. Saved on this device
+- Bottom navigation: Home, Memory Lane and Chat
 
 > Voice notes need microphone permission and a secure context (HTTPS or `localhost`).
 > View-once photos are a best-effort privacy feature: the UI and Storage policies
@@ -37,6 +41,10 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 > in the UI until then (like the view-once feature, this is not a defence against
 > someone inspecting network traffic). The unlock condition is always visible so
 > the sealed card can show how it opens.
+>
+> The Love Frame and Memory Lane are personal keepsakes stored in this browser's
+> `localStorage` (photos are downscaled first). They are not uploaded to Supabase,
+> so they stay on the device and do not sync between phones.
 
 ## Deploying to Vercel
 

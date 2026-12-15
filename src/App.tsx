@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import Chat from './pages/Chat'
+import AppShell from './components/AppShell'
 import Login from './pages/Login'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { useAuthStore } from './store'
@@ -54,9 +54,11 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={user ? '/chat' : '/login'} replace />} />
-      <Route path="/login" element={user ? <Navigate to="/chat" replace /> : <Login />} />
-      <Route path="/chat" element={user ? <Chat /> : <Navigate to="/login" replace />} />
+      <Route path="/" element={user ? <AppShell /> : <Navigate to="/login" replace />} />
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      {/* Older links and bookmarks: the app now lives behind the bottom nav. */}
+      <Route path="/chat" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

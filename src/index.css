@@ -1,20 +1,20 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Love & Blush brand palette -------------------------------------------- */
+  /* Midnight Rose & Warm Velvet ------------------------------------------- */
 
-  /* Primary – deep romantic reds & soft roses */
-  --color-love-50: #fdf2f4;
-  --color-love-100: #fce7eb;
-  --color-love-200: #f9d0d9;
-  --color-love-300: #f4a8b8;
-  --color-love-400: #ec6b88;
-  --color-love-500: #e03e63;
-  --color-love-600: #c92a52;
-  --color-love-700: #a81f44;
-  --color-love-800: #8c1c3c;
-  --color-love-900: #781b37;
-  --color-love-950: #420a1b;
+  /* Primary – luminous rose on deep midnight */
+  --color-love-50: #fff1f2;
+  --color-love-100: #ffe4e6;
+  --color-love-200: #fecdd3;
+  --color-love-300: #fda4af;
+  --color-love-400: #fb7185;
+  --color-love-500: #f43f5e;
+  --color-love-600: #e11d48;
+  --color-love-700: #be123c;
+  --color-love-800: #9f1239;
+  --color-love-900: #4c0519;
+  --color-love-950: #2a0710;
 
   /* Secondary – warm soft pinks & blush */
   --color-blush-50: #fef7f7;
@@ -57,23 +57,69 @@
   --color-ink-600: #5f564e;
   --color-ink-700: #4a433c;
   --color-ink-800: #3d3732;
-  --color-ink-900: #342f2b;
-  --color-ink-950: #1c1917;
+  --color-ink-900: #1c131a;
+  --color-ink-950: #0f0a0e;
 
   /* Soft gold accent (subtle highlights, icons, status) */
-  --color-gold-400: #e8c87a;
-  --color-gold-500: #d4af5a;
-  --color-gold-600: #b8923f;
+  --color-gold-400: #fbbf24;
+  --color-gold-500: #f59e0b;
+  --color-gold-600: #d97706;
 
-  /* Semantic tokens, mapped onto the palette ----------------------------- */
-  --color-app: #1c1917; /* ink-950 */
-  --color-surface: #342f2b; /* ink-900 */
-  --color-line: #4a433c; /* ink-700 */
-  --color-bubble: #e03e63; /* love-500 */
-  --color-ink: #fdfcfb; /* cream-50 */
-  --color-muted: #d4b0c3; /* mauve-300 */
-  --color-rose: #f4a8b8; /* love-300 */
-  --color-gold: #d4af5a; /* gold-500 */
+  /* Midnight Rose & Warm Velvet ------------------------------------------ */
+  --color-app: #0f0a0e; /* midnight */
+  --color-surface: #1c131a; /* warm velvet card */
+  --color-line: #2d1f2b; /* hairline border */
+  --color-bubble: #e11d48; /* rose primary */
+  --color-ink: #fff1f2; /* warm white */
+  --color-muted: #a78b9b; /* dusty mauve */
+  --color-rose: #fb7185; /* rose accent */
+  --color-gold: #fbbf24; /* gold highlight */
+
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia,
+    'Times New Roman', serif;
+}
+
+/* Romantic glow used by the "Continue Our Chat" banner. */
+@keyframes love-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(225 29 72 / 0.35),
+      0 18px 45px -12px rgb(225 29 72 / 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(251 113 133 / 0.55),
+      0 24px 60px -8px rgb(225 29 72 / 0.85);
+  }
+}
+
+.animate-love-glow {
+  animation: love-glow 4s ease-in-out infinite;
+}
+
+/* Slow rise for cards entering the dashboard. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise-in {
+  animation: rise-in 0.55s ease-out both;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 html,

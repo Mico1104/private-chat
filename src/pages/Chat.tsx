@@ -22,25 +22,13 @@ import MessageMedia from '../components/MessageMedia'
 import ProfileDialog from '../components/ProfileDialog'
 import VoiceRecorder from '../components/VoiceRecorder'
 import { MAX_MEDIA_BYTES, mediaKindForFile } from '../lib/media'
+import { MOODS, moodOf } from '../lib/moods'
 import { partnerPronouns, thirdPerson } from '../lib/pronouns'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store'
 import { useChatRoom, type MessageRow, type Profile } from '../hooks/useChatRoom'
 
 const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍']
-
-const MOODS = [
-  { key: 'missing_you', label: 'Missing you', emoji: '💗' },
-  { key: 'busy_work', label: 'Busy at work', emoji: '💼' },
-  { key: 'hungry', label: 'Hungry', emoji: '🍜' },
-  { key: 'sleepy', label: 'Sleepy', emoji: '😴' },
-  { key: 'happy', label: 'Happy', emoji: '☀️' },
-  { key: 'thinking', label: 'Thinking of you', emoji: '💭' },
-] as const
-
-function moodOf(key: string | null | undefined) {
-  return MOODS.find((mood) => mood.key === key)
-}
 
 type Attachment = {
   file: File
@@ -286,7 +274,7 @@ export default function Chat() {
   const attachmentKind = attachment ? mediaKindForFile(attachment.file) : null
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-app text-ink">
+    <div className="flex h-full min-h-0 overflow-hidden bg-app text-ink">
       {/* Sidebar */}
       <aside className="hidden w-72 flex-col border-r border-line bg-surface md:flex">
         <div className="flex items-center gap-2 border-b border-line px-4 py-4">
