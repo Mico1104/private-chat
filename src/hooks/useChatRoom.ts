@@ -214,6 +214,17 @@ export function useChatRoom(user: User | null) {
       )
       .on(
         'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id
+          if (!id) return
+          setMessages((prev) => prev.filter((m) => m.id !== id))
+          setReads((prev) => prev.filter((r) => r.message_id !== id))
+          setReactions((prev) => prev.filter((r) => r.message_id !== id))
+        },
+      )
+      .on(
+        'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles' },
         (payload) => {
           const row = payload.new as Profile
@@ -520,6 +531,31 @@ export function useChatRoom(user: User | null) {
     [user],
   )
 
+  // Deletes one of your own messages. Files are removed from Storage first so
+  // the chat doesn't keep pointing at an orphaned object.
+  const deleteMessage = useCallback(
+    async (message: MessageRow) => {
+      if (!user || message.sender_id !== user.id) return
+
+      if (message.media_path) {
+        await deleteChatMedia(message.media_path).catch((err) => {
+          console.error('Could not delete message media:', err)
+        })
+      }
+
+      const { error } = await supabase
+        .from('messages')
+        .delete()
+        .eq('id', message.id)
+      if (error) throw error
+
+      setMessages((prev) => prev.filter((m) => m.id !== message.id))
+      setReads((prev) => prev.filter((r) => r.message_id !== message.id))
+      setReactions((prev) => prev.filter((r) => r.message_id !== message.id))
+    },
+    [user],
+  )
+
   // Claims a view-once photo for this recipient, then removes it from Storage.
   const markViewOnceOpened = useCallback(
     async (messageId: string, path: string) => {
@@ -569,6 +605,7 @@ export function useChatRoom(user: User | null) {
     toggleReaction,
     sendMediaMessage,
     markViewOnceOpened,
+    deleteMessage,
     updateLocalProfile,
   }
 }

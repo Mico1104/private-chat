@@ -3,16 +3,21 @@ import {
   Check,
   CheckCheck,
   EyeOff,
+  Gamepad2,
   Heart,
+  Lock,
   LogOut,
   Paperclip,
   Reply,
   Send,
   Smile,
+  Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
+import CoupleHub, { type HubTab } from '../components/CoupleHub'
 import MessageMedia from '../components/MessageMedia'
 import ProfileDialog from '../components/ProfileDialog'
 import VoiceRecorder from '../components/VoiceRecorder'
@@ -91,12 +96,14 @@ export default function Chat() {
     toggleReaction,
     sendMediaMessage,
     markViewOnceOpened,
+    deleteMessage,
     updateLocalProfile,
   } = useChatRoom(user)
 
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [hubTab, setHubTab] = useState<HubTab | null>(null)
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [attachment, setAttachment] = useState<Attachment | null>(null)
@@ -104,6 +111,9 @@ export default function Chat() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [recordingVoice, setRecordingVoice] = useState(false)
   const [moodPickerOpen, setMoodPickerOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<MessageRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const longPressTimer = useRef<number | null>(null)
@@ -241,6 +251,22 @@ export default function Chat() {
     void supabase.auth.signOut()
   }
 
+  const handleDeleteMessage = async () => {
+    if (!confirmDelete) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await deleteMessage(confirmDelete)
+      setConfirmDelete(null)
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Could not delete this message',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const clearLongPress = () => {
     if (longPressTimer.current) {
       window.clearTimeout(longPressTimer.current)
@@ -254,6 +280,8 @@ export default function Chat() {
   const canSend = Boolean(attachment) || Boolean(draft.trim())
   const showRecorder = recordingVoice || (!canSend && !sendingMedia)
   const attachmentKind = attachment ? mediaKindForFile(attachment.file) : null
+  const partner = participants.find((profile) => profile.id !== user?.id)
+  const partnerId = partner?.id ?? null
 
   return (
     <div className="flex h-dvh overflow-hidden bg-app text-ink">
@@ -302,7 +330,7 @@ export default function Chat() {
         <header className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3">
           <button
             onClick={() => setProfileOpen(true)}
-            className="flex items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-line/40"
+            className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-line/40"
             title="Edit your profile"
           >
             <Avatar
@@ -311,20 +339,49 @@ export default function Chat() {
               online
               showStatus
             />
-            <span>
-              <span className="block font-semibold text-ink">Private Chat</span>
-              <span className="block text-xs text-muted">
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-ink">Private Chat</span>
+              <span className="block truncate text-xs text-muted">
                 {onlineCount} online · {nameOf(currentProfile, user?.email ?? '')}
               </span>
             </span>
           </button>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-line hover:text-ink"
-          >
-            <LogOut className="h-4 w-4" />
-            Logout
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              onClick={() => setHubTab('vault')}
+              className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-line hover:text-ink"
+              title="Vault & love notes"
+              aria-label="Vault & love notes"
+            >
+              <Lock className="h-4 w-4" />
+              <span className="hidden md:inline">Vault</span>
+            </button>
+            <button
+              onClick={() => setHubTab('daily')}
+              className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-line hover:text-ink"
+              title="Daily question"
+              aria-label="Daily question"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span className="hidden md:inline">Daily</span>
+            </button>
+            <button
+              onClick={() => setHubTab('games')}
+              className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-line hover:text-ink"
+              title="Play together"
+              aria-label="Play together"
+            >
+              <Gamepad2 className="h-4 w-4" />
+              <span className="hidden md:inline">Play</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-line hover:text-ink"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
         </header>
 
         {/* Live mood strip */}
@@ -578,6 +635,20 @@ export default function Chat() {
                         >
                           <Reply className="h-4 w-4" />
                         </button>
+                        {isMine && (
+                          <button
+                            onClick={() => {
+                              setConfirmDelete(message)
+                              setDeleteError('')
+                              setPickerFor(null)
+                            }}
+                            className="rounded-full p-1 text-muted hover:text-rose"
+                            aria-label="Delete message"
+                            title="Delete message"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -775,6 +846,58 @@ export default function Chat() {
           onClose={() => setProfileOpen(false)}
           onSaved={(updates) => updateLocalProfile(user.id, updates)}
         />
+      )}
+
+      {hubTab && user && (
+        <CoupleHub
+          user={user}
+          profiles={profiles}
+          partnerId={partnerId}
+          initialTab={hubTab}
+          onClose={() => setHubTab(null)}
+        />
+      )}
+
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => {
+            if (!deleting) setConfirmDelete(null)
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete message"
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-ink">Delete this message?</h2>
+            <p className="mt-2 text-sm text-muted">
+              It disappears for both of you.
+              {confirmDelete.media_path
+                ? ' The uploaded file is also removed from storage.'
+                : ''}
+            </p>
+            {deleteError && <p className="mt-2 text-sm text-rose">{deleteError}</p>}
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setConfirmDelete(null)}
+                disabled={deleting}
+                className="flex-1 rounded-lg border border-line py-2 font-medium text-muted hover:bg-line disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleDeleteMessage()}
+                disabled={deleting}
+                className="flex-1 rounded-lg bg-love-700 py-2 font-medium text-ink hover:bg-love-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

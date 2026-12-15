@@ -7,7 +7,7 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 1. Copy `.env.example` to `.env.local` and fill in your project URL and anon/publishable key (Supabase dashboard → Project Settings → API).
 2. Auth uses email + password. Email confirmation is enabled by default on hosted projects; either confirm via the email link or turn off **Confirm email** in the dashboard (Authentication → Providers → Email) while developing.
 3. Set the **Site URL** (Authentication → URL Configuration) to your production URL (for example your Vercel deployment). Add `http://localhost:5173` under **Additional Redirect URLs** so local development keeps working.
-4. Run the files in `supabase/migrations/` in order in the SQL Editor (or via `supabase db push`). They create the `profiles` and `messages` tables (with RLS), the avatar storage bucket, the Realtime publication, and revoke the public execute permission from the platform's `rls_auto_enable()` helper.
+4. Run the files in `supabase/migrations/` in order in the SQL Editor (or via `supabase db push`). They create the `profiles` and `messages` tables (with RLS), the avatar storage bucket, the Realtime publication, the media bucket, receipts/reactions/replies, live moods, message deletion, the vault, daily prompts, and the mini games, and revoke the public execute permission from the platform's `rls_auto_enable()` helper.
 
 ## Features
 
@@ -17,7 +17,11 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 - Typing indicators (Realtime Broadcast)
 - Read receipts (single/double check), emoji reactions (double-tap or long-press), and swipe-to-reply with quoted replies
 - Voice notes recorded in the browser (Web Audio / MediaRecorder) and shared photos/videos, stored in a private Supabase Storage bucket
+- Delete your own messages: long-press (or double-click) a message you sent and tap the bin. Uploaded photos, videos and voice notes are removed from Storage too
 - Ephemeral view-once photos: recipients see a blurred preview, and the file is deleted from Storage once opened
+- Vault & Love Notes: seal a note, voice note, photo or video that only opens on a chosen date and time, or when your partner taps "Open when you miss me" / "Open when you had a rough day". Vault media stays locked in Storage until the item unlocks
+- Daily question: one shared prompt per day; neither partner sees the other's answer until both have replied
+- Mini couple games: live Tic-Tac-Toe and Would You Rather rounds that sync over Realtime
 - Live mood badges (Missing you, Busy at work, Hungry, Sleepy…) synced over Realtime, plus a "Nudge" button that vibrates the other phone (where supported) and plays a heart burst
 - WhatsApp-style profiles: display name and profile picture (Supabase Storage)
 - Midnight Rose & Warm Velvet dark theme
@@ -26,6 +30,12 @@ A private chat app built with React, TypeScript, Vite, Tailwind CSS and Supabase
 > View-once photos are a best-effort privacy feature: the UI and Storage policies
 > delete and hide the image after the first open, but a determined recipient could
 > still capture what they see on screen.
+>
+> Vault media is sealed server-side: photos, videos and voice notes cannot be
+> fetched from Storage until the item unlocks. Text notes and titles stay hidden
+> in the UI until then (like the view-once feature, this is not a defence against
+> someone inspecting network traffic). The unlock condition is always visible so
+> the sealed card can show how it opens.
 
 ## Deploying to Vercel
 
